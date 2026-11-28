@@ -1,0 +1,10 @@
+RUN_ID=hermes-network-branch-topology-20261128
+UTC=2026-11-28T13:54:43Z
+REPO=hermes-network-isolation-fork-20261127
+BRANCH=fix/docker-network-reuse-20261127
+INITIAL_HEAD=f42e903ecaa36485e7c16f679e77f1d56176fdec
+BACKUP_BRANCH=backup/docker-network-reuse-preimplementation-20261128
+BACKUP_HEAD=f42e903ecaa36485e7c16f679e77f1d56176fdec
+ORIGIN=git@github.com:DomiZ-DMZ/hermes-agent.git
+FINAL_HEAD_BEFORE_EVIDENCE=f42e903ecaa36485e7c16f679e77f1d56176fdec
+WORKTREE_BEFORE_EVIDENCE=1

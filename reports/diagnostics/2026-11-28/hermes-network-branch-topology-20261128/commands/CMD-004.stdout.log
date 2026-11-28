@@ -1,0 +1,8 @@
+f42e903eca (HEAD -> fix/docker-network-reuse-20261127, origin/fix/docker-network-reuse-20261127, backup/docker-network-reuse-preimplementation-20261128) evidence: capture named Docker network preflight
+30bff5e45c (upstream/main, upstream/HEAD, origin/main) fix(cli): resume a source launch through this install's own command
+0bb0a5b8bb fix(tui): OSC 7577 follow-ups for the Ink TUI
+943bcb22bb fix(cli): OSC 7577 follow-ups for the classic CLI and gateway chat
+2053d341e2 feat(cli,tui): support OSC 7577 program resume protocol
+bea751bbdb chore(contributors): map basil.dog@outlook.com to freqyfreqy
+6480cb870d test(ci): run the symlinked temp dir render test on Linux only
+1b52bdd705 fix(ci): prompt surface render masks its home under a symlinked temp dir

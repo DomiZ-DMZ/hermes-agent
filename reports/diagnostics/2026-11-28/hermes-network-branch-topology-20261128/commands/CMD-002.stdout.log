@@ -1,0 +1,4 @@
++ archive/docker-network-reuse-pre-fork-20261127         8fc0374447 (/home/domenik/hermes-network-isolation-20261127) fix(cron): conversational /blueprint keeps the blueprint's skills
+  backup/docker-network-reuse-preimplementation-20261128 f42e903eca evidence: capture named Docker network preflight
+* fix/docker-network-reuse-20261127                      f42e903eca [origin/main: ahead 1] evidence: capture named Docker network preflight
+  main                                                   22facbc26e [upstream/main: behind 663] Merge pull request #160093 from NousResearch/ci/windows-journey-per-job

@@ -1,0 +1,7 @@
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./commands/CMD-001.stderr.log
+606caae2a04366da23fd1bfe2b5d4cca643cf178ff6861d087c0ed7ba118fb2e  ./commands/CMD-001.stdout.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./commands/CMD-002.stderr.log
+37e57ef52b1b97720bb5f88128f4e1a2f9e25571d465e383cc3ce09314b4ea4c  ./commands/CMD-002.stdout.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./commands/CMD-003.stderr.log
+9f2d89962ffcb54ec7f0ccdf9bf6897180cabd00754360ee73d4f03f18f3f36a  ./commands/CMD-003.stdout.log
+501b005a08c65714994f1bc81705b932b7b737fda9c96be5d0c72ea4cd0d1f19  ./metadata.txt

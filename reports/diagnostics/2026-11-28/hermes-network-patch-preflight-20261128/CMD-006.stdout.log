@@ -1,0 +1,41 @@
+    from hermes_constants import parse_reasoning_effort
+    result = parse_reasoning_effort(effort)
+    if effort and str(effort).strip() and result is None:
+        logger.warning("Unknown reasoning_effort '%s', using default (medium)", effort)
+    return result
+
+
+def _parse_service_tier_config(raw: str) -> str | None:
+    """Parse a persisted fast-mode preference: None, "priority", "ultrafast", "auto", or "cold"."""
+    from agent.fast_mode import NORMAL_TIER_WORDS, parse_service_tier
+
+    tier = parse_service_tier(raw)
+    if tier is None and str(raw or "").strip().lower() not in NORMAL_TIER_WORDS:
+        logger.warning("Unknown service_tier '%s', ignoring", raw)
+    return tier
+
+
+# terminal.<key> -> TERMINAL_<KEY> env var. Container-resource keys apply to docker,
+# modal, daytona, vercel_sandbox and container plugin backends (ignored for local/ssh).
+_TERMINAL_ENV_MAPPINGS = {
+    key: f"TERMINAL_{key.upper()}"
+    for key in (
+        "degraded_mode", "cwd", "timeout", "home_mode", "lifetime_seconds", "docker_image",
+        "docker_forward_env", "modal_image", "daytona_image", "vercel_runtime", "vercel_image",
+        "ssh_host", "ssh_user", "ssh_port", "ssh_key", "container_cpu", "container_memory",
+        "container_disk", "container_persistent", "docker_volumes", "docker_env", "docker_extra_args",
+        "docker_shm_size", "docker_mount_cwd_to_workspace", "docker_network", "docker_run_as_host_user",
+        "docker_snap_compat",
+        "docker_persist_across_processes", "docker_shared_container_key", "docker_orphan_reaper",
+        "sandbox_dir", "persistent_shell",
+    )
+}
+
+
+_TERMINAL_ENV_MAPPINGS = {"env_type": "TERMINAL_ENV", **_TERMINAL_ENV_MAPPINGS, "sudo_password": "SUDO_PASSWORD"}
+
+
+# Per-task auxiliary endpoint tuples (config key -> env var).
+_AUXILIARY_TASK_ENV = {
+    "vision": {
+        "provider": "AUXILIARY_VISION_PROVIDER",

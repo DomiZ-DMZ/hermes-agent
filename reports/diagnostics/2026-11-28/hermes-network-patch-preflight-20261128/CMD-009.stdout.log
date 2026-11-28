@@ -1,0 +1,76 @@
+    mount_docker_cwd = _tenv_bool("TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE", "false")
+
+    # Container/docker-only payloads are parsed only when such a backend is
+    # selected: a stale or invalid Docker value bridged from config.yaml must
+    # not make local terminal/execute_code unusable.
+    if _is_container_backend(env_type):
+        container_cpu = _parse_env_var("TERMINAL_CONTAINER_CPU", "1", float, "number")
+        container_memory = _parse_env_var("TERMINAL_CONTAINER_MEMORY", "5120")
+        container_disk = _parse_env_var("TERMINAL_CONTAINER_DISK", "51200")
+    else:
+        container_cpu, container_memory, container_disk = 1.0, 5120, 51200
+
+    if env_type == "docker":
+        docker_forward_env = _parse_env_var("TERMINAL_DOCKER_FORWARD_ENV", "[]", json.loads, "valid JSON")
+        docker_volumes = _parse_env_var("TERMINAL_DOCKER_VOLUMES", "[]", json.loads, "valid JSON")
+        docker_env = _parse_env_var("TERMINAL_DOCKER_ENV", "{}", json.loads, "valid JSON")
+        docker_extra_args = _parse_env_var("TERMINAL_DOCKER_EXTRA_ARGS", "[]", json.loads, "valid JSON")
+        docker_shm_size = _tenv("TERMINAL_DOCKER_SHM_SIZE", "1g")
+    else:
+        docker_forward_env, docker_volumes, docker_env, docker_extra_args, docker_shm_size = [], [], {}, [], "1g"
+
+    cwd, host_cwd = _resolve_config_cwd(env_type, mount_docker_cwd)
+
+    return {
+        "env_type": env_type,
+        "modal_mode": coerce_modal_mode(_tenv("TERMINAL_MODAL_MODE", "auto")),
+        "docker_image": _tenv("TERMINAL_DOCKER_IMAGE", default_image),
+        "docker_image_pinned": _tenv("TERMINAL_DOCKER_IMAGE_PINNED", "0") == "1",
+        "docker_forward_env": docker_forward_env,
+        "modal_image": _tenv("TERMINAL_MODAL_IMAGE", default_image),
+        "daytona_image": _tenv("TERMINAL_DAYTONA_IMAGE", default_image),
+        "vercel_runtime": _tenv("TERMINAL_VERCEL_RUNTIME", "").strip(),
+        "vercel_image": _tenv("TERMINAL_VERCEL_IMAGE", "").strip(),
+        "cwd": cwd,
+        "host_cwd": host_cwd,
+        "docker_mount_cwd_to_workspace": mount_docker_cwd,
+        "timeout": _parse_env_var("TERMINAL_TIMEOUT", "180"),
+        "lifetime_seconds": _parse_env_var("TERMINAL_LIFETIME_SECONDS", "300"),
+        # SSH-specific config
+        "ssh_host": _tenv("TERMINAL_SSH_HOST", ""),
+        "ssh_user": _tenv("TERMINAL_SSH_USER", ""),
+        "ssh_port": _parse_env_var("TERMINAL_SSH_PORT", "22"),
+        "ssh_key": _tenv("TERMINAL_SSH_KEY", ""),
+        # Exported env carries across commands (cwd always does). SSH follows
+        # terminal.persistent_shell; local has its own knob. Both default on.
+        "ssh_persistent": _tenv_bool(
+            "TERMINAL_SSH_PERSISTENT", _tenv("TERMINAL_PERSISTENT_SHELL", "true"),
+        ),
+        "local_persistent": _tenv_bool("TERMINAL_LOCAL_PERSISTENT", "true"),
+        # Container resources (MB); ignored for local/ssh.
+        "container_cpu": container_cpu,
+        "container_memory": container_memory,
+        "container_disk": container_disk,
+        "container_persistent": _tenv_bool("TERMINAL_CONTAINER_PERSISTENT", "true"),
+        "docker_volumes": docker_volumes,
+        "docker_env": docker_env,
+        "docker_run_as_host_user": _tenv_bool("TERMINAL_DOCKER_RUN_AS_HOST_USER", "false"),
+        "docker_snap_compat": _tenv_bool("TERMINAL_DOCKER_SNAP_COMPAT", "false"),
+        "docker_network": _tenv_bool("TERMINAL_DOCKER_NETWORK", "true"),
+        "docker_extra_args": docker_extra_args,
+        "docker_shm_size": docker_shm_size,
+        # Cross-process reuse: attach to a labeled container at startup
+        # instead of starting fresh; false = per-process isolation.
+        "docker_persist_across_processes": _tenv_bool("TERMINAL_DOCKER_PERSIST_ACROSS_PROCESSES", "true"),
+        "docker_shared_container_key": _tenv("TERMINAL_DOCKER_SHARED_CONTAINER_KEY", "").strip(),
+        "docker_orphan_reaper": _tenv_bool("TERMINAL_DOCKER_ORPHAN_REAPER", "true"),
+    }
+
+
+def _cleanup_thread_worker():
+    """Background thread worker that periodically cleans up inactive environments."""
+    while _cleanup_running:
+        with _quiet("Error in cleanup thread", level=logging.WARNING):
+            _cleanup_inactive_envs(_get_env_config()["lifetime_seconds"])
+        for _ in range(60):
+            if not _cleanup_running:

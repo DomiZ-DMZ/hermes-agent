@@ -1,0 +1,153 @@
+website/docs/user-guide/docker.md-8-
+website/docs/user-guide/docker.md-9-There are two distinct ways Docker intersects with Hermes Agent:
+website/docs/user-guide/docker.md-10-
+website/docs/user-guide/docker.md-11-1. **Running Hermes IN Docker** — the agent itself runs inside a container (this page's primary focus)
+website/docs/user-guide/docker.md:12:2. **Docker as a terminal backend** — the agent runs on your host but executes every command inside a single, persistent Docker sandbox container that survives across tool calls, `/new`, and subagents for the life of the Hermes process (see [Configuration → Docker Backend](./configuration.md#docker-backend))
+website/docs/user-guide/docker.md-13-
+website/docs/user-guide/docker.md-14-This page covers option 1. The container stores all user data (config, API keys, sessions, skills, memories) in a single directory mounted from the host at `/opt/data`. The image itself is stateless and can be upgraded by pulling a new version without losing any configuration.
+website/docs/user-guide/docker.md-15-
+website/docs/user-guide/docker.md-16-## Image channels and runtime ownership
+--
+website/docs/user-guide/docker.md-552-
+website/docs/user-guide/docker.md-553-Direct `-e` flags override values from `.env`. This is useful for CI/CD or secrets-manager integrations where you don't want keys on disk.
+website/docs/user-guide/docker.md-554-
+website/docs/user-guide/docker.md-555-:::note Looking for Docker as the **terminal backend**?
+website/docs/user-guide/docker.md:556:This page covers running Hermes itself inside Docker. If you want Hermes to execute the agent's `terminal` / `execute_code` calls inside a Docker sandbox container (one long-lived container shared across Hermes processes — see issue #20561), that's a separate config block — `terminal.backend: docker` plus `terminal.docker_image`, `terminal.docker_volumes`, `terminal.docker_forward_env`, `terminal.docker_env`, `terminal.docker_run_as_host_user`, `terminal.docker_extra_args`, `terminal.docker_persist_across_processes`, and `terminal.docker_orphan_reaper`. See [Configuration → Docker Backend](configuration.md#docker-backend) for the full set including container-lifecycle rules.
+website/docs/user-guide/docker.md-557-:::
+website/docs/user-guide/docker.md-558-
+website/docs/user-guide/docker.md-559-## Docker Compose example
+website/docs/user-guide/docker.md-560-
+--
+website/docs/user-guide/docker.md-823-persisted config manually before letting the new image rewrite it.
+website/docs/user-guide/docker.md-824-
+website/docs/user-guide/docker.md-825-## Skills and credential files
+website/docs/user-guide/docker.md-826-
+website/docs/user-guide/docker.md:827:When using Docker as the execution environment (not the methods above, but when the agent runs commands inside a Docker sandbox — see [Configuration → Docker Backend](./configuration.md#docker-backend)), Hermes reuses a single long-lived container for all tool calls and automatically bind-mounts the skills directory (`~/.hermes/skills/`) and any credential files declared by skills into that container as read-only volumes. Skill scripts, templates, and references are available inside the sandbox without manual configuration, and because the container persists for the life of the Hermes process, any dependencies you install or files you write stay around for the next tool call.
+website/docs/user-guide/docker.md-828-
+website/docs/user-guide/docker.md-829-The same syncing happens for SSH and Modal backends — skills and credential files are uploaded via rsync or the Modal mount API before each command.
+website/docs/user-guide/docker.md-830-
+website/docs/user-guide/docker.md-831-## Installing more tools in the container
+--
+website/docs/user-guide/configuration.md-403-:::warning
+website/docs/user-guide/configuration.md-404-The agent has the same filesystem access as your user account. Use `hermes tools` to disable tools you don't want, or switch to Docker for sandboxing.
+website/docs/user-guide/configuration.md-405-:::
+website/docs/user-guide/configuration.md-406-
+website/docs/user-guide/configuration.md:407:### Docker Backend
+website/docs/user-guide/configuration.md-408-
+website/docs/user-guide/configuration.md-409-Runs commands inside a Docker container with security hardening (all capabilities dropped, no privilege escalation, PID limits).
+website/docs/user-guide/configuration.md-410-
+website/docs/user-guide/configuration.md-411-**Persistent containers, shared across Hermes processes.** With `container_persistent: true` and `docker_mount_cwd_to_workspace: false` (the defaults), sessions in the same profile share its original sandbox. Selecting a working directory in Desktop does not create a separate workspace sandbox in this mode, so CLI and Desktop keep access to the same files. With host-workspace mounting enabled, persistent containers are instead keyed by profile and selected workspace: sessions in the same workspace share a container, while different workspaces stay separate. `delegate_task` subagents use their parent's container.
+--
+website/docs/user-guide/configuration.md-437-    PYTHONUNBUFFERED: "1"
+website/docs/user-guide/configuration.md-438-  docker_volumes:                  # Host directory mounts
+website/docs/user-guide/configuration.md-439-    - "/home/user/projects:/workspace/projects"
+website/docs/user-guide/configuration.md-440-    - "/home/user/data:/data:ro"   # :ro for read-only
+website/docs/user-guide/configuration.md:441:  docker_extra_args:               # Extra flags appended verbatim to `docker run`
+website/docs/user-guide/configuration.md-442-    - "--gpus=all"
+website/docs/user-guide/configuration.md-443-    - "--network=host"
+website/docs/user-guide/configuration.md:444:  docker_network: true             # false = air-gap the container (--network=none)
+website/docs/user-guide/configuration.md-445-
+website/docs/user-guide/configuration.md-446-  # Resource limits
+website/docs/user-guide/configuration.md-447-  container_cpu: 1                 # CPU cores (0 = unlimited)
+website/docs/user-guide/configuration.md-448-  container_memory: 5120           # MB (0 = unlimited)
+--
+website/docs/user-guide/configuration.md-451-
+website/docs/user-guide/configuration.md-452-  # Cross-process container reuse (defaults match the "one long-lived
+website/docs/user-guide/configuration.md-453-  # container shared across sessions" contract — see Container lifecycle).
+website/docs/user-guide/configuration.md-454-  docker_persist_across_processes: true   # Reuse container across Hermes restarts
+website/docs/user-guide/configuration.md:455:  docker_shared_container_key: ""         # Opt in trusted profiles to one identity
+website/docs/user-guide/configuration.md-456-  docker_orphan_reaper: true              # Sweep abandoned Exited containers at startup
+website/docs/user-guide/configuration.md-457-
+website/docs/user-guide/configuration.md-458-  # Cross-backend lifecycle settings (apply to docker as well)
+website/docs/user-guide/configuration.md-459-  timeout: 180                     # Per-command timeout in seconds
+--
+website/docs/user-guide/configuration.md-461-```
+website/docs/user-guide/configuration.md-462-
+website/docs/user-guide/configuration.md-463-**`docker_env`** vs **`docker_forward_env`**: the former injects literal `KEY=value` pairs you specify in the config (the values live in your `config.yaml` or are passed as a JSON dict via `TERMINAL_DOCKER_ENV='{"DEBUG":"1"}'`). The latter forwards values from your shell or `~/.hermes/.env`, so the actual secret never appears in the config file. Use `docker_forward_env` for tokens and `docker_env` for static knobs the container needs.
+website/docs/user-guide/configuration.md-464-
+website/docs/user-guide/configuration.md:465:**`terminal.docker_extra_args`** (also overridable via `TERMINAL_DOCKER_EXTRA_ARGS='["--gpus=all"]'`) lets you pass arbitrary `docker run` flags that Hermes doesn't surface as first-class keys — `--gpus`, `--network`, `--add-host`, alternative `--security-opt` overrides, etc. Each entry must be a string; the list is appended last to the assembled `docker run` invocation so it can override Hermes' defaults if needed. Use sparingly — flags that conflict with the sandbox hardening (capability drops, `--user`, the workspace bind mount) will silently weaken isolation.
+website/docs/user-guide/configuration.md-466-
+website/docs/user-guide/configuration.md:467:**`terminal.docker_network`** (default `true`; env: `TERMINAL_DOCKER_NETWORK`) — set to `false` to run the sandbox container with `--network=none`, cutting off all network egress from agent commands. This applies to the execution container used by `terminal`, `execute_code`, and the file tools. Because containers persist across Hermes processes, flipping this to `false` while an older networked container exists will remove that container and start a fresh air-gapped one (a warning is logged); background processes running inside it are lost. Prefer this key over passing `--network=none` through `docker_extra_args`.
+website/docs/user-guide/configuration.md-468-
+website/docs/user-guide/configuration.md-469-**Requirements:** Docker Desktop or Docker Engine installed and running. Hermes probes `$PATH` plus common macOS install locations (`/usr/local/bin/docker`, `/opt/homebrew/bin/docker`, Docker Desktop app bundle). Podman is supported out of the box: set `HERMES_DOCKER_BINARY=podman` (or the full path) to force it when both are installed.
+website/docs/user-guide/configuration.md-470-
+website/docs/user-guide/configuration.md-471-#### Container lifecycle
+--
+website/docs/user-guide/configuration.md-473-Hermes-managed containers carry labels so subsequent processes (and the orphan reaper) can identify them:
+website/docs/user-guide/configuration.md-474-
+website/docs/user-guide/configuration.md-475-- `hermes-agent=1` — marks it as Hermes-managed
+website/docs/user-guide/configuration.md-476-- `hermes-task-id=<sanitized task_id>` — keys the per-task reuse probe
+website/docs/user-guide/configuration.md:477:- `hermes-profile=<sanitized profile name>` — scopes reuse and reaping to the active Hermes profile by default; when `docker_shared_container_key` is set, its sanitized value is used instead
+website/docs/user-guide/configuration.md-478-- `hermes-environment=<digest>` — for containers without an explicit shared key, scopes reuse to the requested image, mount arguments, and active `HERMES_HOME`; host paths and volume sources are hashed rather than exposed in this label. Per-process tempdir-sourced mounts (the symlink-safe skills copy) are hashed by their stable container path, not the random host tempdir, so they don't defeat reuse
+website/docs/user-guide/configuration.md-479-
+website/docs/user-guide/configuration.md:480:On startup, Hermes runs `docker ps --filter label=hermes-task-id=<id> --filter label=hermes-profile=<identity>` and **attaches to the existing container** when it finds one. The identity is the active profile unless `docker_shared_container_key` explicitly opts trusted profiles into a common value. If the container is `exited` (e.g. after a Docker daemon restart), it's `docker start`'d and reused — filesystem state and any installed packages survive, but in-container background processes do not.
+website/docs/user-guide/configuration.md-481-
+website/docs/user-guide/configuration.md-482-Without an explicit shared key, the reuse probe also requires a matching `hermes-environment` label. Changing the image, mount arguments, or `HERMES_HOME` starts a fresh container instead of silently using another configuration. Containers created before this label was introduced do not match, so the first session after upgrading starts a fresh container; existing running containers are not removed.
+website/docs/user-guide/configuration.md-483-
+website/docs/user-guide/configuration.md-484-When a Hermes process exits — `/quit`, closing a TUI session, gateway shutdown, even SIGKILL — the cleanup path is a **no-op for the container in default mode**. The container keeps running. The next Hermes process attaches to it in milliseconds via the label probe. This is the behavior the "one long-lived container shared across sessions" contract requires: it's the only way background processes (npm watchers, dev servers, long-running pytest) survive across sessions.
+--
+website/docs/user-guide/configuration.md-495-Edge cases worth knowing:
+website/docs/user-guide/configuration.md-496-
+website/docs/user-guide/configuration.md-497-- **OOM kill of in-container PID 1** transitions the container to `Exited`. Next reuse will `docker start` it; filesystem state survives, bg processes do not.
+website/docs/user-guide/configuration.md-498-- **Switching profiles** isolates containers from each other — a container labeled `hermes-profile=work` is invisible to a Hermes process running under `hermes-profile=research`. The orphan reaper is profile-scoped too, so cross-profile containers don't get reaped accidentally, but they also won't get cleaned up automatically until you start Hermes again under their original profile.
+website/docs/user-guide/configuration.md:499:- **Explicit cross-profile sharing** — set the same non-empty `docker_shared_container_key` under `terminal:` for profiles that intentionally collaborate in one trusted workspace. This replaces only their container identity label; task, egress, and network compatibility checks still apply. Profiles without the key remain isolated. The identity label is derived from the key with a short digest suffix, so similar-looking keys (`team/workspace` vs `team_workspace`) never collide into one container. **Important: a shared container is created once, by whichever profile starts it first** — that profile's `docker_image`, volumes, shm size, and other immutable Docker settings win, and later profiles attach to it as-is; differing settings in their configs are ignored until the container is removed and recreated. Profiles sharing a key should agree on image and mounts.
+website/docs/user-guide/configuration.md-500-
+website/docs/user-guide/configuration.md-501-Parallel subagents spawned via `delegate_task(tasks=[...])` share this one container — concurrent `cd`, env mutations, and writes to the same path will collide. If a subagent needs an isolated sandbox, it must register a per-task image override via `register_task_env_overrides()`, which RL and benchmark environments (TerminalBench2, HermesSweEnv, etc.) do automatically for their per-task Docker images.
+website/docs/user-guide/configuration.md-502-
+website/docs/user-guide/configuration.md-503-**Security hardening:**
+--
+website/docs/user-guide/configuration.md-517-| `TERMINAL_DOCKER_IMAGE` | `docker_image` | Base image |
+website/docs/user-guide/configuration.md-518-| `TERMINAL_DOCKER_FORWARD_ENV` | `docker_forward_env` | JSON array: `'["GITHUB_TOKEN","OPENAI_API_KEY"]'` |
+website/docs/user-guide/configuration.md-519-| `TERMINAL_DOCKER_ENV` | `docker_env` | JSON dict: `'{"DEBUG":"1"}'` |
+website/docs/user-guide/configuration.md-520-| `TERMINAL_DOCKER_VOLUMES` | `docker_volumes` | JSON array of `"host:container[:ro]"` strings |
+website/docs/user-guide/configuration.md:521:| `TERMINAL_DOCKER_EXTRA_ARGS` | `docker_extra_args` | JSON array |
+website/docs/user-guide/configuration.md-522-| `TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE` | `docker_mount_cwd_to_workspace` | `true` / `false` |
+website/docs/user-guide/configuration.md-523-| `TERMINAL_DOCKER_RUN_AS_HOST_USER` | `docker_run_as_host_user` | `true` / `false` |
+website/docs/user-guide/configuration.md-524-| `TERMINAL_DOCKER_SNAP_COMPAT` | `docker_snap_compat` | `true` / `false` — default `false` |
+website/docs/user-guide/configuration.md:525:| `TERMINAL_DOCKER_NETWORK` | `docker_network` | `true` / `false` — default `true`; `false` = `--network=none` |
+website/docs/user-guide/configuration.md-526-| `TERMINAL_DOCKER_PERSIST_ACROSS_PROCESSES` | `docker_persist_across_processes` | `true` / `false` — default `true` |
+website/docs/user-guide/configuration.md:527:| `TERMINAL_DOCKER_SHARED_CONTAINER_KEY` | `docker_shared_container_key` | Explicit shared identity for trusted profiles; empty by default |
+website/docs/user-guide/configuration.md-528-| `TERMINAL_DOCKER_ORPHAN_REAPER` | `docker_orphan_reaper` | `true` / `false` — default `true` |
+website/docs/user-guide/configuration.md-529-| `TERMINAL_CONTAINER_CPU` | `container_cpu` | CPU cores |
+website/docs/user-guide/configuration.md-530-| `TERMINAL_CONTAINER_MEMORY` | `container_memory` | MB |
+website/docs/user-guide/configuration.md-531-| `TERMINAL_CONTAINER_DISK` | `container_disk` | MB |
+--
+website/docs/user-guide/egress/iron-proxy.md-438-- **Upstream-host denied** — sandbox gets HTTP 403 from the proxy with a body explaining which host wasn't allowed. The agent sees the error and reports it.
+website/docs/user-guide/egress/iron-proxy.md-439-- **Cloud metadata IP (169.254.169.254) requested** — refused by `upstream_deny_cidrs` regardless of allowlist.
+website/docs/user-guide/egress/iron-proxy.md-440-- **`docker_env` collides with a proxy-controlling var (enforce on)** — sandbox creation refuses with the names of the colliding keys.
+website/docs/user-guide/egress/iron-proxy.md-441-- **`docker_forward_env` tries to forward a protected provider key (enforce on)** — sandbox creation refuses; remove the key from `docker_forward_env` or opt out with `proxy.enforce_on_docker: false`.
+website/docs/user-guide/egress/iron-proxy.md:442:- **`docker_extra_args` overrides proxy env/network controls (enforce on)** — sandbox creation refuses; user-supplied `-e HTTPS_PROXY=...`, `--env-file`, or `--network` args run after Hermes' generated args and can bypass egress.
+website/docs/user-guide/egress/iron-proxy.md-443-- **BWS access token missing in `credential_source: bitwarden`** — `hermes egress start` refuses with `--no-bitwarden` as the recovery hint.
+website/docs/user-guide/egress/iron-proxy.md-444-- **iron-proxy doesn't bind within 5 seconds** — process is killed, pidfile unlinked, error names the port + tail of `iron-proxy.log`.
+website/docs/user-guide/egress/iron-proxy.md-445-- **Concurrent `hermes egress start` calls** — second call refuses with "another start in progress" if the first's daemon is up; otherwise the second unlinks the stale pidfile and proceeds.
+website/docs/user-guide/egress/iron-proxy.md-446-
+--
+website/docs/user-guide/multi-profile-gateways.md-679-profile: a `trust: untrusted` profile sharing a `trust: full` profile's
+website/docs/user-guide/multi-profile-gateways.md-680-connection is still asked before every write-capable call, and
+website/docs/user-guide/multi-profile-gateways.md-681-`supports_parallel_tool_calls` applies only to the profile that set it. Terminal settings
+website/docs/user-guide/multi-profile-gateways.md-682-(`terminal.backend`, `terminal.cwd`, `terminal.docker_volumes`,
+website/docs/user-guide/multi-profile-gateways.md:683:`terminal.docker_shared_container_key`, SSH targets, …) are likewise resolved
+website/docs/user-guide/multi-profile-gateways.md-684-per profile on every routed turn: a profile that omits a terminal key gets the
+website/docs/user-guide/multi-profile-gateways.md-685-documented default, never the launch profile's value, and a profile whose
+website/docs/user-guide/multi-profile-gateways.md-686-`config.yaml`/`.env` cannot be parsed has terminal execution refused rather than
+website/docs/user-guide/multi-profile-gateways.md-687-run under another profile's sandbox policy. The media-delivery credential
+--
+website/docs/user-guide/features/tools.md-114-Zsh users: put login-only setup in `.zprofile` and interactive-only setup in `.zshrc`; keep `.zshenv` minimal, since it runs for every shell including non-interactive ones. If the agent genuinely needs a tool that only your rc file puts on `PATH`, export the `PATH` change *above* the guard (path exports are cheap) or symlink the binary into `~/.local/bin`.
+website/docs/user-guide/features/tools.md-115-
+website/docs/user-guide/features/tools.md-116-If agent terminal commands hang or time out immediately after working in your own terminal, your shell init is the first suspect.
+website/docs/user-guide/features/tools.md-117-
+website/docs/user-guide/features/tools.md:118:### Docker Backend
+website/docs/user-guide/features/tools.md-119-
+website/docs/user-guide/features/tools.md-120-```yaml
+website/docs/user-guide/features/tools.md-121-terminal:
+website/docs/user-guide/features/tools.md-122-  backend: docker
+--
+website/docs/user-guide/features/tools.md-124-```
+website/docs/user-guide/features/tools.md-125-
+website/docs/user-guide/features/tools.md-126-**One persistent container, shared across the whole process.** Hermes starts a single long-lived container on first use (`docker run -d ... sleep infinity`) and routes every terminal, file, and `execute_code` call through `docker exec` into that same container. Working-directory changes, installed packages, environment tweaks, and files written to `/workspace` all carry over from one tool call to the next, across `/new`, `/reset`, and `delegate_task` subagents, for the lifetime of the Hermes process. The container is stopped and removed on shutdown.
+website/docs/user-guide/features/tools.md-127-
+website/docs/user-guide/features/tools.md:128:This means the Docker backend behaves like a persistent sandbox VM, not a fresh container per command. If you `pip install foo` once, it's there for the rest of the session. If you `cd /workspace/project`, subsequent `ls` calls see that directory. See [Configuration → Docker Backend](../configuration.md#docker-backend) for the full lifecycle details and the `container_persistent` flag that controls whether `/workspace` and `/root` survive across Hermes restarts.
+website/docs/user-guide/features/tools.md-129-
+website/docs/user-guide/features/tools.md-130-### SSH Backend
+website/docs/user-guide/features/tools.md-131-
+website/docs/user-guide/features/tools.md-132-Recommended for security — agent can't modify its own code:

@@ -1,0 +1,41 @@
+    _last_unavailable_reason = reason
+    logger.error(reason)
+    return False
+
+
+def _record_unavailable_reason(reason: Optional[str]) -> None:
+    """Store (or clear) the last failure reason without logging; used by check_terminal_requirements."""
+    global _last_unavailable_reason
+    _last_unavailable_reason = reason
+
+
+def terminal_backend_unavailable_reason() -> Optional[str]:
+    """Why the last terminal requirements check failed, in plain words; None when it passed."""
+    return _last_unavailable_reason
+
+
+_VERCEL_SANDBOX_DEFAULT_CWD = "/vercel/sandbox"
+_SUPPORTED_VERCEL_RUNTIMES = ("node24", "node22", "python3.13")
+
+# Config -> kwargs shapers, driven by (out_key, config_key, default) tables. The container table's
+# (key, default) literal is intentionally greppable; tools/terminal_tool.py keeps its own for the AST test.
+_SSH_KEYS = (("host", "ssh_host", ""), ("user", "ssh_user", ""), ("port", "ssh_port", 22),
+             ("key", "ssh_key", ""), ("persistent", "ssh_persistent", True))
+_RESOURCE_KEYS = (("cpu", "container_cpu", 1), ("memory", "container_memory", 5120),
+                  ("disk", "container_disk", 51200), ("persistent_filesystem", "container_persistent", True))
+_CONTAINER_KEYS = (
+    ("container_cpu", 1), ("container_memory", 5120), ("container_disk", 51200),
+    ("container_persistent", True), ("modal_mode", "auto"), ("vercel_runtime", ""), ("vercel_image", ""),
+    ("docker_volumes", []), ("docker_mount_cwd_to_workspace", False), ("docker_forward_env", []),
+    ("docker_env", {}), ("docker_run_as_host_user", False), ("docker_extra_args", []),
+    ("docker_shm_size", "1g"), ("docker_network", True), ("docker_persist_across_processes", True),
+    ("docker_shared_container_key", ""), ("docker_orphan_reaper", True), ("docker_snap_compat", False),
+    ("docker_image_pinned", False),
+)
+_DOCKER_KWARGS = (
+    ("volumes", "docker_volumes", []), ("auto_mount_cwd", "docker_mount_cwd_to_workspace", False),
+    ("forward_env", "docker_forward_env", []), ("env", "docker_env", {}),
+    ("run_as_host_user", "docker_run_as_host_user", False), ("network", "docker_network", True),
+    ("extra_args", "docker_extra_args", []), ("persist_across_processes", "docker_persist_across_processes", True),
+    ("shared_container_key", "docker_shared_container_key", ""), ("shm_size", "docker_shm_size", "1g"),
+    ("snap_compat", "docker_snap_compat", False), ("image_pinned", "docker_image_pinned", False),
